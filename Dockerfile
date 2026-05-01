@@ -1,51 +1,28 @@
-# Stage 1: Builder
-FROM python:3.10-slim-bullseye as builder
+# Use a lightweight Python base image
+FROM python:3.10-slim
 
-RUN apt-get update && apt-get install -y \
-    ffmpeg \
-    pkg-config \
-    libavformat-dev \
-    libavcodec-dev \
-    libavdevice-dev \
-    libavutil-dev \
-    libswscale-dev \
-    libswresample-dev \
-    libavfilter-dev \
-    && rm -rf /var/lib/apt/lists/*
-
+# Set the working directory
 WORKDIR /app
 
-# Copy requirements first (for caching)
-COPY req.txt .
-
-# Create a virtual environment
-RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
-
-# Install dependencies
-RUN pip install --upgrade pip && \
-    pip install --no-cache-dir -r req.txt
-
-# Stage 2: Runtime
-FROM python:3.10-slim-bullseye
-
-# Install only runtime dependencies (no build tools)
+# Install system dependencies (required for audio processing)
 RUN apt-get update && apt-get install -y \
     ffmpeg \
-    libsm6 \
-    libxext6 \
-    libgl1-mesa-glx \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
+# Copy the requirements file
+COPY requirements.txt .
 
-# Copy virtual environment from builder
-COPY --from=builder /opt/venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
+# Install Python dependencies
+RUN pip install -r requirements.txt
 
-# Copy application code
-COPY . .
+# Copy the application code
+COPY main.py .
 
-EXPOSE 8000
+# Optional: Set Hugging Face cache directory inside the container
+ENV HF_HOME="/app/.cache/huggingface"
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Expose the port your FastAPI app runs on
+EXPOSE 8002
+
+# Run the application
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8002"]
